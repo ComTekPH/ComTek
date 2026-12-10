@@ -593,27 +593,33 @@ window.firebaseDB = getFirestore(app);
 console.log("Firebase naka-kabit na!");
 </script>
    <script type="module">
-import { doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const db = window.firebaseDB;
 const ref = doc(db, "comtek", "main");
 let saving = false;
-// Pag may bago sa database, kunin at ilagay sa CP/laptop
+let loaded = false;
+const first = await getDoc(ref);
+if (first.exists()) {
+  const data = first.data();
+  for (let k in data) { localStorage.setItem(k, data[k]); }
+}
+loaded = true;
 onSnapshot(ref, (snap) => {
-  if (!snap.exists() || saving) return;
+  if (!snap.exists() || saving || !loaded) return;
   const data = snap.data();
   for (let k in data) { localStorage.setItem(k, data[k]); }
-  console.log("Galing sa database, na-sync na!");
   location.reload();
 });
-// Bantayan yung localStorage, pag may bago, i-save sa database
 let last = JSON.stringify({...localStorage});
 setInterval(async () => {
+  if (!loaded) return;
   let now = JSON.stringify({...localStorage});
   if (now !== last) {
-    last = now; saving = true;
+    last = now;
+    if (!localStorage.getItem("csreg") && !localStorage.getItem("csd_")) return;
+    saving = true;
     await setDoc(ref, {...localStorage});
     setTimeout(()=> saving = false, 1000);
-    console.log("Na-save sa database!");
   }
 }, 1000);
 </script>
