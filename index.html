@@ -574,5 +574,23 @@ const app = initializeApp(firebaseConfig);
 window.comtekDB = getFirestore(app);
 console.log("ComTek connected to Firebase!");
 </script>
+   <!-- FIREBASE LANG TO, WAG GALAWIN YUNG IBA -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyBv5SsgTD0vePNze9Kl-cqDxWCTjkPZ5h8",
+  authDomain: "comtek-d8db1.firebaseapp.com",
+  projectId: "comtek-d8db1",
+  storageBucket: "comtek-d8db1.firebasestorage.app",
+  messagingSenderId: "144476136404",
+  appId: "1:144476136404:web:f1298680a1377b0590ac41"
+};
+const app = initializeApp(firebaseConfig);
+window.firebaseAuth = getAuth(app);
+window.firebaseDB = getFirestore(app);
+console.log("Firebase naka-kabit na!");
+</script>
 </body>
 </html>
