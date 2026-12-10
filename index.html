@@ -594,7 +594,7 @@ console.log("Firebase naka-kabit na!");
 </script>
    <script type="module">
 import { doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const db = window.comtekDB;
+const db = window.firebaseDB;
 const ref = doc(db, "comtek", "main");
 let saving = false;
 // Pag may bago sa database, kunin at ilagay sa CP/laptop
