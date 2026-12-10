@@ -592,33 +592,54 @@ window.firebaseAuth = getAuth(app);
 window.firebaseDB = getFirestore(app);
 console.log("Firebase naka-kabit na!");
 </script>
-   <script type="module">
+<script type="module">
 import { doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const db = window.firebaseDB;
 const ref = doc(db, "comtek", "main");
 let saving = false;
 let loaded = false;
+
+function getAll() {
+  let obj = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    let k = localStorage.key(i);
+    obj[k] = localStorage.getItem(k);
+  }
+  return obj;
+}
+
+// 1. KUNIN MUNA GALING SA DATABASE
 const first = await getDoc(ref);
 if (first.exists()) {
   const data = first.data();
-  for (let k in data) { localStorage.setItem(k, data[k]); }
+  let needReload = false;
+  for (let k in data) {
+    if (localStorage.getItem(k) !== data[k]) needReload = true;
+    localStorage.setItem(k, data[k]);
+  }
+  if (needReload) location.reload();
 }
 loaded = true;
+
+// 2. PAG MAY BAGO SA DATABASE, KUNIN
 onSnapshot(ref, (snap) => {
   if (!snap.exists() || saving || !loaded) return;
   const data = snap.data();
   for (let k in data) { localStorage.setItem(k, data[k]); }
   location.reload();
 });
-let last = JSON.stringify({...localStorage});
+
+// 3. PAG MAY BAGO SA CP/LAPTOP, I-SAVE
+let last = JSON.stringify(getAll());
 setInterval(async () => {
   if (!loaded) return;
-  let now = JSON.stringify({...localStorage});
+  let now = JSON.stringify(getAll());
   if (now !== last) {
     last = now;
-    if (!localStorage.getItem("csreg") && !localStorage.getItem("csd_")) return;
+    let all = getAll();
+    if (!all["csreg"] && Object.keys(all).length < 2) return;
     saving = true;
-    await setDoc(ref, {...localStorage});
+    await setDoc(ref, all);
     setTimeout(()=> saving = false, 1000);
   }
 }, 1000);
