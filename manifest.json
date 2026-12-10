@@ -1,8 +1,8 @@
 {
-  "name": "ComTek Computer Shop",
+  "name": "ComTek",
   "short_name": "ComTek",
   "description": "ComTek Computer Shop Billing System",
-  "start_url": "/",
+  "start_url": "/ComTek/",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
