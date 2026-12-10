@@ -557,5 +557,15 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.delete('comtek-v1').catch(()=>{})}catch(e){}
 S.users=S.users||[];S.pins=S.pins||[];if(S.pin&&!S.pins.length)S.pins.push(S.pin);S.pins=S.pins.slice(0,1);if(['ComTek','My Computer Shop'].includes(S.shop.name))S.shop.name='';S.products.forEach(p=>{if(p.inst===undefined)p.inst=p.cat===EQ});S.log=S.log||[];fixRep();S.sales.forEach(s=>fixI(s,S.pays));save();theme(1);head();boot();
 </script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app = initializeApp({
+  projectId: "comtek-d8db1",
+  appId: "1:1035401534148:web:b1cd0ab0ffddf6d6e1b0f6f"
+});
+window.comtekDB = getFirestore(app);
+</script>
 </body>
 </html>
