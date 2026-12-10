@@ -592,5 +592,30 @@ window.firebaseAuth = getAuth(app);
 window.firebaseDB = getFirestore(app);
 console.log("Firebase naka-kabit na!");
 </script>
+   <script type="module">
+import { doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const db = window.comtekDB;
+const ref = doc(db, "comtek", "main");
+let saving = false;
+// Pag may bago sa database, kunin at ilagay sa CP/laptop
+onSnapshot(ref, (snap) => {
+  if (!snap.exists() || saving) return;
+  const data = snap.data();
+  for (let k in data) { localStorage.setItem(k, data[k]); }
+  console.log("Galing sa database, na-sync na!");
+  location.reload();
+});
+// Bantayan yung localStorage, pag may bago, i-save sa database
+let last = JSON.stringify({...localStorage});
+setInterval(async () => {
+  let now = JSON.stringify({...localStorage});
+  if (now !== last) {
+    last = now; saving = true;
+    await setDoc(ref, {...localStorage});
+    setTimeout(()=> saving = false, 1000);
+    console.log("Na-save sa database!");
+  }
+}, 1000);
+</script>
 </body>
 </html>
