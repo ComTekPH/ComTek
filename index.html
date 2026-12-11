@@ -559,5 +559,44 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.delete('comtek-v1').catch(()=>{})}catch(e){}
 S.users=S.users||[];S.pins=S.pins||[];if(S.pin&&!S.pins.length)S.pins.push(S.pin);S.pins=S.pins.slice(0,1);if(['ComTek','My Computer Shop'].includes(S.shop.name))S.shop.name='';S.products.forEach(p=>{if(p.inst===undefined)p.inst=p.cat===EQ});S.log=S.log||[];fixRep();S.sales.forEach(s=>fixI(s,S.pays));save();theme(1);head();boot();
 </script>
+   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const _sb = supabase.createClient("https://tdzmjxjpxfrjioblqont.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkem1qeGpweGZyamlvYmxxb250Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MDQxNDUsImV4cCI6MjExMjQ4MDE0NX0.Q2n2PfdDruyERDFcUSEotyCW_k4eP6weFPtokKQhxUU");
+let _lastSync = 0;
+let _syncing = false;
+function _getLocal(){
+  let o={}; for(let i=0;i<localStorage.length;i++){ let k=localStorage.key(i); try{ o[k]=localStorage.getItem(k);}catch(e){} }
+  return o;
+}
+function _isEmpty(o){ let keys=Object.keys(o).filter(k=>k!=='sb-tdzmjxjpxfrjioblqont-auth-token'); if(!keys.length) return true; let s=JSON.stringify(o); return s.length<50 || s==='{}'; }
+async function _upload(){
+  if(_syncing) return; let data=_getLocal(); if(_isEmpty(data)) return;
+  _syncing=true; try{ await _sb.from('comtek_sync').upsert({id:1, data:data, updated_at:new Date().toISOString()}); _lastSync=Date.now(); }catch(e){} _syncing=false;
+}
+async function _download(){
+  if(_syncing) return; try{
+    let {data} = await _sb.from('comtek_sync').select('*').eq('id',1).single();
+    if(!data||!data.data) return; if(_isEmpty(data.data)) return;
+    let cloudTime=new Date(data.updated_at).getTime();
+    if(Date.now()-_lastSync<3000) return;
+    let local=_getLocal();
+    if(JSON.stringify(local)===JSON.stringify(data.data)) return;
+    if(_isEmpty(local)){
+      for(let k in data.data) localStorage.setItem(k,data.data[k]);
+      location.reload(); return;
+    }
+    // kung mas bago yung cloud, kunin natin
+    if(cloudTime > (_lastSync||0) && Object.keys(data.data).length >= Object.keys(local).length){
+      for(let k in data.data) localStorage.setItem(k,data.data[k]);
+      _lastSync=Date.now(); location.reload();
+    }
+  }catch(e){}
+}
+setInterval(()=>{ _upload(); }, 5000);
+setInterval(()=>{ _download(); }, 5000);
+window.addEventListener('beforeunload', ()=>{ _upload(); });
+document.addEventListener('click', ()=>{ setTimeout(_upload, 1000); });
+setTimeout(_download, 2000);
+</script>
 </body>
 </html>
