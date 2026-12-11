@@ -559,5 +559,64 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.delete('comtek-v1').catch(()=>{})}catch(e){}
 S.users=S.users||[];S.pins=S.pins||[];if(S.pin&&!S.pins.length)S.pins.push(S.pin);S.pins=S.pins.slice(0,1);if(['ComTek','My Computer Shop'].includes(S.shop.name))S.shop.name='';S.products.forEach(p=>{if(p.inst===undefined)p.inst=p.cat===EQ});S.log=S.log||[];fixRep();S.sales.forEach(s=>fixI(s,S.pays));save();theme(1);head();boot();
 </script>
+   <script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+const SUPABASE_URL = "https://tdzmjxjpxfrjioblqont.supabase.co";
+const SUPABASE_KEY = "sb_publishable_RI5OFdKr75GoTYo3AJBSmQ_93HCiFUI";
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+function getAll(){
+  let o = {};
+  for(let i=0; i<localStorage.length; i++){
+    let k = localStorage.key(i);
+    if(k.startsWith("cs")) o[k] = localStorage.getItem(k);
+  }
+  return o;
+}
+
+let loaded = false;
+let saving = false;
+
+async function loadFromSupabase(){
+  let { data } = await supabase.from("comtek").select("data").eq("id", 1).single();
+  if(data && data.data && Object.keys(data.data).length > 0){
+    let needReload = false;
+    for(let k in data.data){
+      if(localStorage.getItem(k) !== data.data[k]){
+        localStorage.setItem(k, data.data[k]);
+        needReload = true;
+      }
+    }
+    if(needReload) location.reload();
+  }
+  loaded = true;
+}
+loadFromSupabase();
+
+supabase.channel("comtek-sync")
+  .on("postgres_changes", { event: "UPDATE", schema: "public", table: "comtek" }, (payload) => {
+    if(saving) return;
+    let d = payload.new.data;
+    if(!d) return;
+    for(let k in d) localStorage.setItem(k, d[k]);
+    location.reload();
+  })
+  .subscribe();
+
+let last = JSON.stringify(getAll());
+setInterval(async () => {
+  if(!loaded) return;
+  let now = JSON.stringify(getAll());
+  if(now !== last){
+    last = now;
+    let all = getAll();
+    if(!all["csreg"] && Object.keys(all).length < 2) return;
+    saving = true;
+    await supabase.from("comtek").upsert({ id: 1, data: all });
+    setTimeout(()=> saving = false, 1000);
+  }
+}, 1000);
+</script>
 </body>
 </html>
