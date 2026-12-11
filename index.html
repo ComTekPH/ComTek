@@ -559,49 +559,5 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.delete('comtek-v1').catch(()=>{})}catch(e){}
 S.users=S.users||[];S.pins=S.pins||[];if(S.pin&&!S.pins.length)S.pins.push(S.pin);S.pins=S.pins.slice(0,1);if(['ComTek','My Computer Shop'].includes(S.shop.name))S.shop.name='';S.products.forEach(p=>{if(p.inst===undefined)p.inst=p.cat===EQ});S.log=S.log||[];fixRep();S.sales.forEach(s=>fixI(s,S.pays));save();theme(1);head();boot();
 </script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-const SUPABASE_URL = "https://tdzmjxjpxfrjioblqont.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkem1qeGpweGZyamlvYmxxb250Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MDQxNDUsImV4cCI6MjExMjQ4MDE0NX0.Q2n2PfdDruyERDFcUSEotyCW_k4eP6weFPtokKQhxUU";
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-function getAll(){
-  let o={};
-  for(let i=0;i<localStorage.length;i++){
-    let k=localStorage.key(i);
-    if(k==="_syncTime") continue;
-    o[k]=localStorage.getItem(k);
-  }
-  return o;
-}
-
-async function upload(){
-  let data=getAll();
-  if(Object.keys(data).length===0) return;
-  await sb.from("comtek").upsert({id:1, data:data});
-}
-
-async function download(){
-  let res = await sb.from("comtek").select("data").eq("id",1).single();
-  if(res.error || !res.data || !res.data.data) return false;
-  let remote=res.data.data;
-  if(Object.keys(remote).length===0) return false;
-  let local=getAll();
-  if(Object.keys(local).length>0) return false;
-  for(let k in remote) localStorage.setItem(k, remote[k]);
-  return true;
-}
-
-(async ()=>{
-  let did = await download();
-  if(!did){ setTimeout(upload, 1500); }
-})();
-
-let last = JSON.stringify(getAll());
-setInterval(async ()=>{
-  let now = JSON.stringify(getAll());
-  if(now !== last){ last = now; await upload(); }
-}, 2000);
-</script>
 </body>
 </html>
