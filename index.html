@@ -577,7 +577,7 @@ let _syncing = false;
 function _getLocal(){
   let o={}; for(let i=0;i<localStorage.length;i++){ let k=localStorage.key(i); if(k.startsWith('sb-')) continue; try{ o[k]=localStorage.getItem(k);}catch(e){} } 
 }
-function _isEmpty(o){ let keys=Object.keys(o).filter(k=>k!=='sb-tdzmjxjpxfrjioblqont-auth-token'); if(!keys.length) return true; let s=JSON.stringify(o); return s.length<50 || s==='{}'; }
+function _isEmpty(o){ let keys=Object.keys(o||{}).filter(k=>k!=='sb-tdzmjxjpxfrjioblqont-auth-token'); if(!keys.length) return true; let s=JSON.stringify(o); return s.length<50 || s==='{}'; }
 async function _upload(){
   if(_syncing) return; let data=_getLocal(); if(_isEmpty(data)) return;
   _syncing=true; try{ await _sb.from('comtek_sync').upsert({id:1, data:data, updated_at:new Date().toISOString()}); _lastSync=Date.now(); }catch(e){} _syncing=false;
