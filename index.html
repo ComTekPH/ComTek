@@ -562,11 +562,20 @@ S.users=S.users||[];S.pins=S.pins||[];if(S.pin&&!S.pins.length)S.pins.push(S.pin
    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const _sb = supabase.createClient("https://tdzmjxjpxfrjioblqont.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkem1qeGpweGZyamlvYmxxb250Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MDQxNDUsImV4cCI6MjExMjQ4MDE0NX0.Q2n2PfdDruyERDFcUSEotyCW_k4eP6weFPtokKQhxUU");
-let _lastSync = 0;
+async function _ensureLogin(){
+  let {data:{session}} = await _sb.auth.getSession();
+  if(session) return true;
+  let email = prompt('Sync email:');
+  let pass = prompt('Sync password:');
+  if(!email || !pass) return false;
+  let {error} = await _sb.auth.signInWithPassword({email, password:pass});
+  if(error){ alert('Login failed: '+error.message); return false; }
+  return true;
+}
+   let _lastSync = 0;
 let _syncing = false;
 function _getLocal(){
-  let o={}; for(let i=0;i<localStorage.length;i++){ let k=localStorage.key(i); try{ o[k]=localStorage.getItem(k);}catch(e){} }
-  return o;
+  let o={}; for(let i=0;i<localStorage.length;i++){ let k=localStorage.key(i); if(k.startsWith('sb-')) continue; try{ o[k]=localStorage.getItem(k);}catch(e){} } 
 }
 function _isEmpty(o){ let keys=Object.keys(o).filter(k=>k!=='sb-tdzmjxjpxfrjioblqont-auth-token'); if(!keys.length) return true; let s=JSON.stringify(o); return s.length<50 || s==='{}'; }
 async function _upload(){
@@ -596,7 +605,7 @@ setInterval(()=>{ _upload(); }, 5000);
 setInterval(()=>{ _download(); }, 5000);
 window.addEventListener('beforeunload', ()=>{ _upload(); });
 document.addEventListener('click', ()=>{ setTimeout(_upload, 1000); });
-setTimeout(_download, 2000);
+_ensureLogin().then(ok=>{ if(ok) setTimeout(_download, 2000); });
 </script>
 </body>
 </html>
