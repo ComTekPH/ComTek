@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ComTek</title>
+</head>
+<body>
+
+<div id="authBox">
+  <h2>Sign up / Log in</h2>
+  <input id="email" type="email" placeholder="Email"><br>
+  <input id="password" type="password" placeholder="Password (6+ chars)"><br>
+  <button id="signupBtn">Sign up</button>
+  <button id="loginBtn">Log in</button>
+  <p id="msg" style="color:red"></p>
+</div>
+
+<div id="appBox" style="display:none">
+  <h2>Welcome, <span id="who"></span></h2>
+  <button id="logoutBtn">Log out</button>
+  <hr>
+  <input id="noteInput" placeholder="Write a note">
+  <button id="addBtn">Save</button>
+  <ul id="notes"></ul>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+         signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAhelAmhoM1YHJ-cIbvcISoxus7zGAeDEM",
+  authDomain: "comtek-c8911.firebaseapp.com",
+  projectId: "comtek-c8911",
+  storageBucket: "comtek-c8911.firebasestorage.app",
+  messagingSenderId: "300206444953",
+  appId: "1:300206444953:web:9cb37a22eae766deb64308",
+  measurementId: "G-LTEDQXBB4V"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+let unsubscribe = null;
+
+$("signupBtn").onclick = async () => {
+  try {
+    await createUserWithEmailAndPassword(auth, $("email").value, $("password").value);
+  } catch (e) { $("msg").textContent = e.message; }
+};
+
+$("loginBtn").onclick = async () => {
+  try {
+    await signInWithEmailAndPassword(auth, $("email").value, $("password").value);
+  } catch (e) { $("msg").textContent = e.message; }
+};
+
+$("logoutBtn").onclick = () => signOut(auth);
+
+$("addBtn").onclick = async () => {
+  const text = $("noteInput").value.trim();
+  if (!text) return;
+  await addDoc(collection(db, "users", auth.currentUser.uid, "notes"),
+    { text, createdAt: serverTimestamp() });
+  $("noteInput").value = "";
+};
+
+onAuthStateChanged(auth, user => {
+  if (user) {
+    $("authBox").style.display = "none";
+    $("appBox").style.display = "block";
+    $("who").textContent = user.email;
+
+    const q = query(collection(db, "users", user.uid, "notes"), orderBy("createdAt"));
+    unsubscribe = onSnapshot(q, snap => {
+      $("notes").innerHTML = "";
+      snap.forEach(d => {
+        const li = document.createElement("li");
+        li.textContent = d.data().text;
+        $("notes").appendChild(li);
+      });
+    });
+  } else {
+    if (unsubscribe) unsubscribe();
+    $("authBox").style.display = "block";
+    $("appBox").style.display = "none";
+    $("msg").textContent = "";
+  }
+});
+</script>
+</body>
+</html>
