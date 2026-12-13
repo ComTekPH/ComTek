@@ -559,5 +559,216 @@ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
 try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});if(window.caches)caches.delete('comtek-v1').catch(()=>{})}catch(e){}
 S.users=S.users||[];S.pins=S.pins||[];if(S.pin&&!S.pins.length)S.pins.push(S.pin);S.pins=S.pins.slice(0,1);if(['ComTek','My Computer Shop'].includes(S.shop.name))S.shop.name='';S.products.forEach(p=>{if(p.inst===undefined)p.inst=p.cat===EQ});S.log=S.log||[];fixRep();S.sales.forEach(s=>fixI(s,S.pays));save();theme(1);head();boot();
 </script>
+   <script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
+         onAuthStateChanged, sendPasswordResetEmail, reauthenticateWithCredential, EmailAuthProvider }
+  from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, writeBatch, onSnapshot, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAhelAmhoM1YHJ-cIbvcISoxus7zGAeDEM",
+  authDomain: "comtek-c8911.firebaseapp.com",
+  projectId: "comtek-c8911",
+  storageBucket: "comtek-c8911.firebasestorage.app",
+  messagingSenderId: "300206444953",
+  appId: "1:300206444953:web:9cb37a22eae766deb64308"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const D = (uid, id) => doc(db, 'users', uid, 'cloud', id);
+const CH = 200000;
+let Q = null, qt = 0, lastJ = null, myTok = null, prevN = 0, unsub = null;
+
+/* ---------- cloud save (data is split into chunks, so it can grow) ---------- */
+async function push() {
+  if (!Q) return;
+  const { uid, j } = Q; Q = null;
+  if (j === lastJ) return;
+  const parts = []; let i = 0;
+  while (i < j.length) {
+    let e = Math.min(i + CH, j.length);
+    const c = j.charCodeAt(e - 1);
+    if (e < j.length && c >= 0xD800 && c <= 0xDBFF) e--;
+    parts.push(j.slice(i, e)); i = e;
+  }
+  if (!parts.length) parts.push('');
+  const tok = Math.random().toString(36).slice(2) + Date.now();
+  const b = writeBatch(db);
+  parts.forEach((s, k) => b.set(D(uid, 'c' + k), { s }));
+  for (let k = parts.length; k < prevN; k++) b.delete(D(uid, 'c' + k));
+  b.set(D(uid, 'meta'), { n: parts.length, tok, at: serverTimestamp() });
+  const pj = lastJ, pt = myTok; lastJ = j; myTok = tok;
+  try { await b.commit(); prevN = parts.length; }
+  catch (e) {
+    lastJ = pj; myTok = pt; if (!Q) Q = { uid, j };
+    console.error(e); toast('Could not sync to the cloud. It will retry when you are online.');
+  }
+}
+async function loadAll(uid) {
+  for (let t = 0; t < 3; t++) {
+    const m = await getDoc(D(uid, 'meta'));
+    if (!m.exists()) return null;
+    const n = m.data().n, tok = m.data().tok;
+    const ds = await Promise.all(Array.from({ length: n }, (_, k) => getDoc(D(uid, 'c' + k))));
+    if (ds.some(d => !d.exists())) continue;
+    const j = ds.map(d => d.data().s).join('');
+    try { JSON.parse(j); } catch (e) { continue; }
+    prevN = n; myTok = tok; return j;
+  }
+  throw new Error('inconsistent cloud data');
+}
+
+const FB = {
+  signup: (e, p) => createUserWithEmailAndPassword(auth, e, p),
+  login: (e, p) => signInWithEmailAndPassword(auth, e, p),
+  reset: e => sendPasswordResetEmail(auth, e),
+  out: () => signOut(auth),
+  watch: cb => onAuthStateChanged(auth, cb),
+  async checkPw(pw) {
+    try { await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, pw)); return true; }
+    catch (e) { return false; }
+  },
+  queue(uid, j) { Q = { uid, j }; clearTimeout(qt); qt = setTimeout(push, 1200); },
+  flush() { clearTimeout(qt); return push(); },
+  async load(uid) { const j = await loadAll(uid); lastJ = j; return j; },
+  listen(uid) {
+    FB.stop();
+    unsub = onSnapshot(D(uid, 'meta'), async snap => {
+      if (snap.metadata.hasPendingWrites || !snap.exists()) return;
+      if (snap.data().tok === myTok || Q) return;
+      try { const j = await loadAll(uid); if (j != null && j !== lastJ) { lastJ = j; remote(j); } }
+      catch (e) { console.error(e); }
+    });
+  },
+  stop() { if (unsub) unsub(); unsub = null; lastJ = null; myTok = null; prevN = 0; Q = null; }
+};
+window.FB = FB;
+
+/* every time the app saves locally, also save to the cloud */
+const _set = Storage.prototype.setItem;
+Storage.prototype.setItem = function (k, v) {
+  _set.call(this, k, v);
+  try { if (this === localStorage && me && k === 'csd_' + me.id) FB.queue(me.id, v); } catch (e) {}
+};
+addEventListener('online', () => push());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') push(); });
+
+/* ---------- login screens ---------- */
+const fbErr = e => ({
+  'auth/invalid-email': 'Enter a valid email address.',
+  'auth/email-already-in-use': 'That email already has an account. Please log in.',
+  'auth/weak-password': 'Password must be at least 6 characters.',
+  'auth/invalid-credential': 'Wrong email or password.',
+  'auth/user-not-found': 'Wrong email or password.',
+  'auth/wrong-password': 'Wrong email or password.',
+  'auth/too-many-requests': 'Too many attempts. Please try again later.',
+  'auth/network-request-failed': 'No internet connection.'
+}[e && e.code] || 'Something went wrong. Please try again.');
+const setAm = (t, ok) => { const e = document.getElementById('am'); if (e) { e.textContent = t; e.className = 'msg ' + (ok ? 'ok' : 'er'); } };
+const val = id => document.getElementById(id).value;
+
+window.authUi = function (mode) {
+  document.body.classList.add('out');
+  const a = document.getElementById('auth'); a.classList.remove('hide'); mode = mode || 'login';
+  const f = (id, l, t) => `<label>${l}</label><input id="${id}" type="${t || 'text'}" autocomplete="off">`;
+  let b;
+  if (mode === 'signup')
+    b = f('au_u', 'Email', 'email') + f('au_p', 'Password (6+ characters)', 'password') + f('au_c', 'Confirm password', 'password')
+      + `<div class="msg er" id="am"></div><div class="row"><button class="btn p" style="flex:1" onclick="doSignup()">Sign Up</button><button class="btn" onclick="authUi('login')">Back to Login</button></div>`;
+  else
+    b = f('au_u', 'Email', 'email') + f('au_p', 'Password', 'password')
+      + `<div class="msg er" id="am"></div><div class="row"><button class="btn p" style="flex:1" onclick="doLogin()">Login</button><button class="btn" onclick="authUi('signup')">Sign Up</button></div><div style="margin-top:8px"><button class="btn s" onclick="doReset()">Forgot password?</button></div>`;
+  a.innerHTML = `<div class="card" style="width:min(400px,100%);margin:0"><div class="logo full" role="img" aria-label="ComTek"></div><div class="mut" style="margin-bottom:8px">${mode === 'signup' ? 'Create your account to get started.' : 'Log in to continue.'}</div>${b}</div>`;
+  a.querySelectorAll('input').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') a.querySelector('.btn.p').click(); });
+};
+window.doSignup = async function () {
+  const e = val('au_u').trim(), p = val('au_p'), c = val('au_c');
+  if (!/^\S+@\S+\.\S+$/.test(e)) return setAm('Enter a valid email address.');
+  if (p.length < 6) return setAm('Password must be at least 6 characters.');
+  if (p !== c) return setAm('Passwords do not match.');
+  setAm('Creating account…', 1);
+  try { await FB.signup(e, p); } catch (x) { setAm(fbErr(x)); }
+};
+window.doLogin = async function () {
+  const e = val('au_u').trim(), p = val('au_p');
+  if (!e || !p) return setAm('Enter your email and password.');
+  setAm('Logging in…', 1);
+  try { await FB.login(e, p); } catch (x) { setAm(fbErr(x)); }
+};
+window.doReset = async function () {
+  const e = val('au_u').trim();
+  if (!/^\S+@\S+\.\S+$/.test(e)) return setAm('Type your email above first, then press Forgot password.');
+  try { await FB.reset(e); setAm('Reset link sent. Check your email (also Spam).', 1); } catch (x) { setAm(fbErr(x)); }
+};
+window.logout = async function () {
+  try { await FB.flush(); } catch (e) {}
+  me = null; S = attach(fresh()); unlocked = false; pend = '';
+  try { sessionStorage.removeItem('csu'); sessionStorage.removeItem('csm'); } catch (e) {}
+  closeR(); closeD(); pinX(); azX(); csX(); clr();
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  FB.out();
+};
+/* Admin PIN: confirm with the Firebase account password */
+window.savePin = async function () {
+  if (!guard()) return;
+  const m = $('#npm'), pw = $('#np0').value, a = $('#np1').value, b = $('#np2').value;
+  m.className = 'msg er';
+  if (!(await FB.checkPw(pw))) { m.textContent = 'Account password is incorrect.'; return; }
+  if (!/^\d{5}$/.test(a)) { m.textContent = 'The Admin PIN must be exactly 5 digits.'; return; }
+  if (a !== b) { m.textContent = 'PINs do not match.'; return; }
+  const s = rnd(); S.pins = [{ salt: s, hash: await hp(a, s) }]; save();
+  ['#np0', '#np1', '#np2'].forEach(x => $(x).value = '');
+  m.className = 'msg ok'; m.textContent = 'Admin PIN saved.'; rPins();
+};
+
+/* ---------- when someone logs in / out ---------- */
+function localCand() {
+  let best = null, n = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !(k.startsWith('csd_') || k === 'csbs')) continue;
+      let j; try { j = JSON.parse(localStorage.getItem(k)); } catch (e) { continue; }
+      const sc = ((j.products || []).length + (j.sales || []).length);
+      if (j && sc > n) { n = sc; delete j.users; best = { json: JSON.stringify(j), p: (j.products || []).length, s: (j.sales || []).length }; }
+    }
+  } catch (e) {}
+  return best;
+}
+function remote(j) {
+  if (!me) return;
+  try { localStorage.setItem('csd_' + me.id, j); } catch (e) {}
+  useAcct();
+  for (const id of Object.keys(cart)) if (!prod(id)) delete cart[id];
+  const t = location.hash.slice(1);
+  if (ACC[me.role].includes(t) && (!PROT.includes(t) || unlocked)) show(t); else show('pos');
+  toast('Updated from another device.');
+}
+async function onUser(u) {
+  if (!u) { FB.stop(); me = null; S = attach(fresh()); unlocked = false; cart = {}; authUi('login'); return; }
+  if (me && me.id === u.uid) return;
+  const a = document.getElementById('auth');
+  document.body.classList.add('out'); a.classList.remove('hide');
+  a.innerHTML = '<div class="card" style="width:min(400px,100%);margin:0"><div class="logo full" role="img" aria-label="ComTek"></div><div class="mut">Loading your data…</div></div>';
+  let j;
+  try { j = await FB.load(u.uid); }
+  catch (e) {
+    console.error(e);
+    a.innerHTML = '<div class="card" style="width:min(400px,100%);margin:0"><div class="msg er">Could not load your data. Check your internet connection.</div><div class="row"><button class="btn p" onclick="location.reload()">Try again</button><button class="btn" onclick="logout()">Log out</button></div></div>';
+    return;
+  }
+  me = { id: u.uid, name: u.email, user: u.email, role: 'admin' };
+  const key = 'csd_' + u.uid;
+  if (j != null) localStorage.setItem(key, j);
+  else if (!localStorage.getItem(key)) {
+    const c = localCand();
+    if (c && confirm('This device has saved shop data (' + c.p + ' items, ' + c.s + ' sales). Upload it to this account?\n\nOK = upload it\nCancel = start with an empty account'))
+      localStorage.setItem(key, c.json);
+  }
+  useAcct(); FB.listen(u.uid); ssm(); enter();
+}
+FB.watch(onUser);
+</script>
 </body>
 </html>
